@@ -79,6 +79,36 @@ class Database(alldu.Alldu, litedu.Litedu, dptdu_database.Database):
         """
         super(dptdu_database.Database, self).edit_instance(dbset, instance)
 
+    def get_pgn_filenames_of_import_in_progress(self):
+        """Override and return None because import cannot be in progress.
+
+        In DPT the import succeeds or fails.  If it fails the whole thing
+        must be done again.
+
+        """
+        return None
+
+    def get_count_of_games_being_imported(self):
+        """Override and return 0 because import cannot be in progress.
+
+        In DPT the import succeeds or fails.  If it fails the whole thing
+        must be done again.
+
+        """
+        return 0
+
+    def get_count_of_games_in_import_already_on_database(
+        self, pgnfiles, reporter
+    ):
+        """Override and return 0 because import cannot be in progress.
+
+        In DPT the import succeeds or fails.  If it fails the whole thing
+        must be done again.
+
+        """
+        del pgnfiles, reporter
+        return 0
+
 
 class DPTFile(dptdu_database.DPTFile):
     """This class is used to access files in a DPT database.

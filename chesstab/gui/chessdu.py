@@ -40,9 +40,6 @@ from ..core.filespec import (
     GAMES_FILE_DEF,
     PGNFILE_FIELD_DEF,
     IMPORT_FIELD_DEF,
-    GAME_FIELD_DEF,
-    POSITIONS_FIELD_DEF,
-    PIECESQUARE_FIELD_DEF,
     CQL_QUERY_FIELD_DEF,
     CQL_EVALUATE_FIELD_DEF,
     PGN_ERROR_FIELD_DEF,
@@ -207,68 +204,44 @@ class DeferredUpdateEstimateProcess:
         """Wait for quit event."""
         self.quit_event.wait()
 
+    # The get_count_of_games_being_imported and _estimate_games_in_import
+    # database methods each open and close the database.
+    # The open and close operations are not done once in _allow_import
+    # because the DPT database engine would not open the database because
+    # transaction backout is not disabled.  The DPT versions of the two
+    # methods return 0 without looking at the database because a DPT
+    # import succeeds or not: there is no way of restarting from where
+    # the import had got to, so no point in counting things in support
+    # of the restart action.
+    # A DPT import with transaction backout enabled is possible, allowing
+    # a restart from where it had got to, but would be VERY VERY slow.
     def _allow_import(self):
         """Do checks for database engine and return True if import allowed."""
         self.stop_thread = multiprocessing.dummy.DummyProcess(
             target=self._wait_for_quit_event
         )
         self.stop_thread.start()
-        # The close_database() in finally clause used to be the first statement
-        # after runjob() definition in _run_import() method.  An exception was
-        # raised using the sqlite3 module because run_input() is run in a
-        # different thread from allow_input().  Earlier versions of chessdu did
-        # not attempt to close the connection, hiding the problem.
-        # The apsw module did not raise an exception, nor did modules providing
-        # an interface to Berkeley DB or DPT.
-        database = self.database
-        database.open_database()
-        try:
-            indicies = (
-                GAME_FIELD_DEF,
-                POSITIONS_FIELD_DEF,
-                PIECESQUARE_FIELD_DEF,
-            )
-            game_count = 0
-            database.start_read_only_transaction()
+        game_count = self.database.get_count_of_games_being_imported()
+        if game_count == 0:
             try:
-                for index in indicies:
-                    index_games = database.recordlist_key(
-                        GAMES_FILE_DEF,
-                        IMPORT_FIELD_DEF,
-                        key=database.encode_record_selector(index),
-                    )
-                    try:
-                        game_count = max(
-                            game_count, index_games.count_records()
-                        )
-                    finally:
-                        index_games.close()
-            finally:
-                database.end_read_only_transaction()
-            if game_count == 0:
-                try:
-                    if not self._estimate_games_in_import():
-                        return None
-                except OSError as exc:
-                    self._report_to_log("Unable to estimate import.")
-                    self._report_to_log_text_only("The reported error is:")
-                    self._report_to_log_text_only(str(exc))
-                    self._report_to_log_text_only("")
+                if not self._estimate_games_in_import():
                     return None
-            else:
-                self.estimate_data = True
-                self._report_to_log(
-                    "Extract already done: skip count games scan."
-                )
-                self._report_to_log_text_only(
-                    str(game_count) + " games were extracted."
-                )
-            if not self._allow_time():
-                self._report_to_log("Unable to verify import request.")
+            except OSError as exc:
+                self._report_to_log("Unable to estimate import.")
+                self._report_to_log_text_only("The reported error is:")
+                self._report_to_log_text_only(str(exc))
                 self._report_to_log_text_only("")
-                return False
-        finally:
-            database.close_database()
+                return None
+        else:
+            self.estimate_data = True
+            self._report_to_log("Extract already done: skip count games scan.")
+            self._report_to_log_text_only(
+                str(game_count) + " games were extracted."
+            )
+        if not self._allow_time():
+            self._report_to_log("Unable to verify import request.")
+            self._report_to_log_text_only("")
+            return False
         self.quit_event.set()
         return True
 
@@ -416,41 +389,12 @@ class DeferredUpdateEstimateProcess:
                 )
             )
         )
-        games_exist_on_dpt_database = False
-        database = self.database
-        database.start_read_only_transaction()
-        try:
-            for pgnfile in self.pgnfiles:
-                file_games = database.recordlist_key(
-                    GAMES_FILE_DEF,
-                    PGNFILE_FIELD_DEF,
-                    key=database.encode_record_selector(
-                        os.path.basename(pgnfile)
-                    ),
-                )
-                file_count = file_games.count_records()
-                file_games.close()
-                if file_count:
-                    self._report_to_log_text_only(
-                        " ".join(
-                            (
-                                format(file_count, ","),
-                                "game" if file_count == 1 else "games",
-                                "from a file named",
-                                os.path.basename(pgnfile),
-                                "already on database.",
-                            )
-                        )
-                    )
-                    if _looks_like_dpt(database):
-                        games_exist_on_dpt_database = True
-                    else:
-                        self._report_to_log_text_only(
-                            "(Only missing game numbers will be copied)"
-                        )
-        finally:
-            database.end_read_only_transaction()
-        if _looks_like_dpt(database) and games_exist_on_dpt_database:
+        games_exist_on_dpt_database = (
+            self.database.get_count_of_games_in_import_already_on_database(
+                self.pgnfiles, self._report_to_log_text_only
+            )
+        )
+        if _looks_like_dpt(self.database) and games_exist_on_dpt_database:
             self._report_to_log_text_only("")
             self._report_to_log("Import abandoned.")
             self._report_to_log_text_only(

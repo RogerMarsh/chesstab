@@ -1860,3 +1860,99 @@ class Alldu:
         if constants.PGN_FILES in appcontrol:
             del appcontrol[constants.PGN_FILES]
             self.set_application_control(appcontrol)
+
+    def get_pgn_filenames_of_import_in_progress(self):
+        """Return names of PGN files in an import in progress.
+
+        A version of this method exists for DPT which returns None.
+
+        """
+        self.open_database()
+        try:
+            return utilities.get_pgn_filenames_of_an_import_in_progress_txn(
+                self
+            )
+        finally:
+            self.close_database()
+
+    def get_count_of_games_being_imported(self):
+        """Return count of games for an import started but not finished.
+
+        A version of this method exists for DPT which returns 0.
+
+        """
+        # The close_database() in finally clause used to be the first statement
+        # after runjob() definition in _run_import() method.  An exception was
+        # raised using the sqlite3 module because run_input() is run in a
+        # different thread from allow_input().  Earlier versions of chessdu did
+        # not attempt to close the connection, hiding the problem.
+        # The apsw module did not raise an exception, nor did modules providing
+        # an interface to Berkeley DB or DPT.
+        self.open_database()
+        try:
+            indicies = (
+                filespec.GAME_FIELD_DEF,
+                filespec.POSITIONS_FIELD_DEF,
+                filespec.PIECESQUARE_FIELD_DEF,
+            )
+            game_count = 0
+            self.start_read_only_transaction()
+            try:
+                for index in indicies:
+                    index_games = self.recordlist_key(
+                        filespec.GAMES_FILE_DEF,
+                        filespec.IMPORT_FIELD_DEF,
+                        key=self.encode_record_selector(index),
+                    )
+                    try:
+                        game_count = max(
+                            game_count, index_games.count_records()
+                        )
+                    finally:
+                        index_games.close()
+            finally:
+                self.end_read_only_transaction()
+            return game_count
+        finally:
+            self.close_database()
+
+    def get_count_of_games_in_import_already_on_database(
+        self, pgnfiles, reporter
+    ):
+        """Return count of games for an import already on database.
+
+        A version of this method exists for DPT which returns 0.
+
+        """
+        self.open_database()
+        try:
+            self.start_read_only_transaction()
+            try:
+                for pgnfile in pgnfiles:
+                    file_games = self.recordlist_key(
+                        filespec.GAMES_FILE_DEF,
+                        filespec.PGNFILE_FIELD_DEF,
+                        key=self.encode_record_selector(
+                            os.path.basename(pgnfile)
+                        ),
+                    )
+                    file_count = file_games.count_records()
+                    file_games.close()
+                    if file_count:
+                        reporter(
+                            " ".join(
+                                (
+                                    format(file_count, ","),
+                                    "game" if file_count == 1 else "games",
+                                    "from a file named",
+                                    os.path.basename(pgnfile),
+                                    "already on database.",
+                                )
+                            )
+                        )
+                        reporter("(Only missing game numbers will be copied)")
+            finally:
+                self.end_read_only_transaction()
+        finally:
+            self.close_database()
+        return False

@@ -74,6 +74,7 @@ class Database(dptnofistat.Database):
             ),
         )
         self.close_database()
+        return None
 
     def _delete_database_names(self):
         """Override and return tuple of filenames to delete."""

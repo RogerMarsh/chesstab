@@ -347,9 +347,9 @@ class Database(dptdu_database.Database):
         """
         super().open_database(files=files)
         viewer = self.dbenv.Core().GetViewerResetter()
-        for dbo in self.table.values():
+        for file in files:
             if (
-                viewer.ViewAsInt("FISTAT", dbo.opencontext)
+                viewer.ViewAsInt("FISTAT", self.table[file].opencontext)
                 != FISTAT_DEFERRED_UPDATES
             ):
                 break
@@ -422,7 +422,8 @@ def chess_database_import(
             if key != file:
                 continue
             parameters = cdb.table[key].get_file_parameters(cdb.dbenv)
-            if parameters["FISTAT"][0] != FISTAT_DEFERRED_UPDATES:
+            filename = os.path.basename(cdb.table[key].file)
+            if parameters[filename, "FISTAT"][0] != FISTAT_DEFERRED_UPDATES:
                 if reporter is not None:
                     reporter.append_text(
                         hex(FISTAT_DEFERRED_UPDATES).join(
@@ -432,21 +433,23 @@ def chess_database_import(
                             )
                         )
                     )
-                    reporter.append_text_only(parameters["FISTAT"][1])
+                    reporter.append_text_only(
+                        parameters[filename, "FISTAT"][1]
+                    )
                     reporter.append_text_only("")
 
             # Either table B or table D, but not both, may be marked full:
             # whichever happens first will cause the update to stop.
             # FISTAT bits can be turned off, but not on (1 to 0 is allowed).
             # FIFLAGS bits cannot be reset (1 to 0 or 0 to 1).
-            if parameters["FIFLAGS"] & FIFLAGS_FULL_TABLEB:
+            if parameters[filename, "FIFLAGS"] & FIFLAGS_FULL_TABLEB:
                 if reporter is not None:
                     reporter.append_text("File full: increase data size.")
                     reporter.append_text_only(
                         " ".join(
                             (
                                 "Data size (too small) is",
-                                str(parameters["BSIZE"]),
+                                str(parameters[filename, "BSIZE"]),
                                 "pages.",
                             )
                         )
@@ -501,14 +504,14 @@ def chess_database_import(
                         ),
                     )
                     reporter.append_text_only("")
-            elif parameters["FIFLAGS"] & FIFLAGS_FULL_TABLED:
+            elif parameters[filename, "FIFLAGS"] & FIFLAGS_FULL_TABLED:
                 if reporter is not None:
                     reporter.append_text("File full: increase index size.")
                     reporter.append_text_only(
                         " ".join(
                             (
                                 "Index size (too small) is",
-                                str(parameters["DSIZE"]),
+                                str(parameters[filename, "DSIZE"]),
                                 "pages.",
                             )
                         )
@@ -523,7 +526,9 @@ def chess_database_import(
                 viewer_resetter = cdb.dbenv.Core().GetViewerResetter()
                 viewer_resetter.Reset(
                     "FISTAT",
-                    str(parameters["FISTAT"][0] - FISTAT_PHYS_BROKEN),
+                    str(
+                        parameters[filename, "FISTAT"][0] - FISTAT_PHYS_BROKEN
+                    ),
                     cdb.table[key].opencontext,
                 )
                 increment = increases[1] // 10
