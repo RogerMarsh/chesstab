@@ -12,8 +12,6 @@ See www.dptoolkit.com for details of DPT
 
 """
 
-import os
-
 from solentware_base import dptdu_database
 
 from ..shared import litedu
@@ -55,20 +53,6 @@ class Database(alldu.Alldu, litedu.Litedu, dptdu_database.Database):
     def __init__(self, databasefolder, **kargs):
         """Delegate with DPTDatabaseduError as exception class."""
         super().__init__(databasefolder, DPTDatabaseduError, **kargs)
-
-    # Set default parameters for normal use.
-    # This is also in solentware_base.core._dpt.Database but overridden in
-    # dptdu_database.Database class.
-    def create_default_parms(self):
-        """Override, create default parms.ini file for normal mode.
-
-        Delete an existing parms.ini and create the required file.
-
-        """
-        if os.path.exists(self.parms):
-            os.remove(self.parms)
-        with open(self.parms, "w", encoding="iso-8859-1") as parms:
-            parms.write("MAXBUF=10000 " + os.linesep)
 
     def edit_instance(self, dbset, instance):
         """Edit an instance is available in deferred update mode.
