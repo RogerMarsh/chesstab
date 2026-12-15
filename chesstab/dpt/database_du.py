@@ -50,6 +50,10 @@ def database_reload_du(dbpath, *args, **kwargs):
 class Database(alldu.Alldu, litedu.Litedu, dptdu_database.Database):
     """Provide custom deferred update for chess performance database."""
 
+    # Probably enough for 100 million game import on Microsoft Windows 10 with
+    # 8Gb memory running just ChessTab application.
+    LOADMMFH_STR_FOR_PARMS = "".join(("LOADMMFH=", str(2000), " "))
+
     def __init__(self, databasefolder, **kargs):
         """Delegate with DPTDatabaseduError as exception class."""
         super().__init__(databasefolder, DPTDatabaseduError, **kargs)

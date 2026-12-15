@@ -281,6 +281,10 @@ class Database(dptdu_database.Database):
     # to DPT's memory usage questions.
     deferred_update_points = frozenset(_DEFERRED_UPDATE_POINTS)
 
+    # Probably enough for 100 million game import on Microsoft Windows 10 with
+    # 8Gb memory running just ChessTab application.
+    LOADMMFH_STR_FOR_PARMS = "".join(("LOADMMFH=", str(2000), " "))
+
     def __init__(
         self,
         databasefolder,

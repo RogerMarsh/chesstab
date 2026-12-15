@@ -69,6 +69,7 @@ class Database(database.Database):
                 parms.write("RCVOPT=X'00' " + os.linesep)
                 parms.write("MAXBUF=100 " + os.linesep)
                 parms.write(self.MAXRECNO_STR_FOR_PARMS + os.linesep)
+                parms.write(self.LOADMMFH_STR_FOR_PARMS + os.linesep)
             finally:
                 parms.close()
 
