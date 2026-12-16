@@ -1797,6 +1797,14 @@ class Alldu:
     32768 in an attempt to avoid a MemoryError exception.
     """
 
+    # Defined for compatibility with DPT where the chosen sort directory
+    # will contain the database system files and folders including SEQTEMP
+    # for files of sorted index values.
+    # Introduced to be the first argument in DeferredUpdateProcess() calls
+    # in gui.chessdu.DeferredUpdate._import() method.  The non-DPT database
+    # engines have no need for the sysfolder attribute otherwise.
+    sysfolder = None
+
     # The optimum chunk size is the segment size.
     # Assuming 2Gb memory:
     # A default FreeBSD user process will not cause a MemoryError exception for

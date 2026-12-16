@@ -106,7 +106,7 @@ class DeferredUpdateProcess:
 
     def __init__(
         self,
-        database,
+        sort_area,
         method,
         report_queue,
         quit_event,
@@ -115,7 +115,7 @@ class DeferredUpdateProcess:
         pgnfiles,
     ):
         """Provide queues for communication with GUI."""
-        self.database = database
+        self.sort_area = sort_area
         self.method = method
         self.report_queue = report_queue
         self.quit_event = quit_event
@@ -161,6 +161,7 @@ class DeferredUpdateProcess:
                     PGN_ERROR_FIELD_DEF,
                 )
             ),
+            sort_area=self.sort_area,
         )
 
 
@@ -536,6 +537,7 @@ class DeferredUpdate(Bindings):
             home_directory,
             allowcreate=True,
             deferupdatefiles={GAMES_FILE_DEF},
+            sysfolder=sort_area,
         )
         self._database_looks_like_nosql()
         self.deferred_update = None
@@ -738,8 +740,11 @@ class DeferredUpdate(Bindings):
         self._allow_job = False
         self._task_name = task_name
         self.quit_event.clear()
+
+        # The 'sysfolder' attribute is defined in shared.alldu.Alldu to
+        # provide compatibility between DPT and the other database engines.
         self.deferred_update = DeferredUpdateProcess(
-            self.database,
+            self.database.sysfolder,
             method,
             self.report_queue,
             self.quit_event,
@@ -747,6 +752,7 @@ class DeferredUpdate(Bindings):
             self.home_directory,
             self.pgnfiles,
         )
+
         self.deferred_update.process.start()
         self.quit_thread = multiprocessing.dummy.DummyProcess(
             target=self._deferred_update_join

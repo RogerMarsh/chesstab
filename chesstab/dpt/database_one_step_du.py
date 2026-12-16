@@ -40,6 +40,7 @@ from solentware_base.core.constants import (
     PRIMARY,
     SECONDARY,
     FIELDS,
+    DPT_SYSDU_FOLDER,
 )
 
 from .. import ERROR_LOG, APPLICATION_NAME
@@ -388,10 +389,21 @@ class Database(dptdu_database.Database):
 
 
 def chess_database_import(
-    dbpath, files, *args, file=None, reporter=None, increases=None, **kwargs
+    dbpath,
+    files,
+    *args,
+    file=None,
+    reporter=None,
+    increases=None,
+    sort_area=None,
+    **kwargs,
 ):
     """Import to file."""
-    cdb = Database(dbpath, allowcreate=True)
+    cdb = Database(
+        dbpath,
+        allowcreate=True,
+        sysfolder=os.path.join(sort_area, DPT_SYSDU_FOLDER),
+    )
     cdb.open_database(files=files)
 
     # Running out of table B pages gets a RuntimeError exception.
